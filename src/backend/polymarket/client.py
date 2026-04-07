@@ -9,10 +9,6 @@ import json
 from datetime import datetime
 
 import httpx
-import httpx
-
-from src.backend.config import settings
-from src.backend.polymarket.schemas import MarketResponse
 
 from src.backend.config import settings
 from src.backend.polymarket.schemas import MarketResponse
@@ -41,14 +37,10 @@ class PolymarketClient:
     async def _get_client(self) -> httpx.AsyncClient:
         """Get or create the HTTP client, routing through SOCKS5 proxy if configured."""
         if self._client is None or self._client.is_closed:
-            proxy_url = settings.SOCKS5_PROXY
-            if proxy_url:
-                self._client = httpx.AsyncClient(
-                    timeout=self.timeout,
-                    proxy=proxy_url,
-                )
-            else:
-                self._client = httpx.AsyncClient(timeout=self.timeout)
+            kwargs: dict = {"timeout": self.timeout}
+            if proxy_url := settings.SOCKS5_PROXY:
+                kwargs["proxy"] = proxy_url
+            self._client = httpx.AsyncClient(**kwargs)
         return self._client
 
     def _get_clob_client(self):
@@ -134,8 +126,6 @@ class PolymarketClient:
 
         except httpx.HTTPError as e:
             logger.error(f"HTTP error fetching markets: {e}")
-            raise
-            logger.error(f"Error fetching markets: {e}")
             raise
 
     async def get_market_by_slug(self, slug: str) -> MarketResponse | None:
