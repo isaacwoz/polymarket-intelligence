@@ -202,11 +202,10 @@ function App() {
                                 {activeTab === 'holders' && <TopHolders />}
                                 {activeTab === 'stats' && <PriceMovement />}
                                 {activeTab === 'debate' && <DebateFloor marketId={selectedMarket?.id || null} />}
-                                {activeTab === 'trade' && selectedMarket && (
-                                    <OrderForm market={selectedMarket} />
-                                )}
-                                {activeTab === 'trade' && !selectedMarket && (
-                                    <p className="text-surface-400 text-sm py-4">Select a market to place an order.</p>
+                                {activeTab === 'trade' && (
+                                    selectedMarket
+                                        ? <OrderForm market={selectedMarket} />
+                                        : <p className="text-surface-400 text-sm py-4">Select a market to place an order.</p>
                                 )}
                             </section>
                         </div>
