@@ -82,3 +82,17 @@ def test_place_order_invalid_side():
         },
     )
     assert resp.status_code == 422
+
+
+def test_place_order_unexpected_error():
+    """POST order returns 500 on unexpected exceptions."""
+    with patch(
+        "src.backend.routes.markets.polymarket_client.place_order",
+        new=AsyncMock(side_effect=RuntimeError("connection reset")),
+    ):
+        resp = client.post(
+            "/api/markets/0xMARKET/order",
+            json={"token_id": "0xTOKEN", "side": "BUY", "amount_usdc": 50.0},
+        )
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == "Order placement failed"

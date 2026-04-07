@@ -12,7 +12,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,8 +50,8 @@ class OrderRequest(BaseModel):
 
     token_id: str
     side: Literal["BUY", "SELL"]
-    amount_usdc: float
-    price: float | None = None
+    amount_usdc: float = Field(..., gt=0, description="USDC amount, must be positive")
+    price: float | None = Field(None, ge=0, le=1, description="Limit price 0–1; omit for market order")
 
 
 def _parse_float(value: object) -> float:
@@ -1351,6 +1351,8 @@ async def place_order(market_id: str, body: OrderRequest):
     - Limit order: provide `price` (0–1). Order rests GTC.
     - Market order: omit `price`. Order fills FOK or cancels.
     """
+    # market_id is part of the URL for routing context; token_id in the body
+    # identifies the specific outcome token on the CLOB.
     try:
         result = await polymarket_client.place_order(
             token_id=body.token_id,
