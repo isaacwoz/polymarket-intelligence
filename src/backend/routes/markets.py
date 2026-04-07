@@ -8,10 +8,11 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timedelta
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +43,15 @@ class PriceHistoryResponse(BaseModel):
     market_id: str
     history: list[PricePoint]
     timeframe: str
+
+
+class OrderRequest(BaseModel):
+    """Request body for placing an order."""
+
+    token_id: str
+    side: Literal["BUY", "SELL"]
+    amount_usdc: float = Field(..., gt=0, description="USDC amount, must be positive")
+    price: float | None = Field(None, gt=0, lt=1, description="Limit price (0–1 exclusive); omit for market order")
 
 
 def _parse_float(value: object) -> float:
@@ -1331,3 +1341,28 @@ async def get_market_holders(
     except Exception as e:
         logger.error(f"Error fetching holders enriched info: {e}")
         return {"yes_holders": [], "no_holders": []}
+
+
+@router.post("/{market_id}/order")
+async def place_order(market_id: str, body: OrderRequest):
+    """
+    Place a BUY or SELL order for a market outcome.
+
+    - Limit order: provide `price` (0–1). Order rests GTC.
+    - Market order: omit `price`. Order fills FOK or cancels.
+    """
+    # market_id is part of the URL for routing context; token_id in the body
+    # identifies the specific outcome token on the CLOB.
+    try:
+        result = await polymarket_client.place_order(
+            token_id=body.token_id,
+            side=body.side,
+            amount_usdc=body.amount_usdc,
+            price=body.price,
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        logger.error(f"Order placement failed for market {market_id}: {e}")
+        raise HTTPException(status_code=500, detail="Order placement failed")
