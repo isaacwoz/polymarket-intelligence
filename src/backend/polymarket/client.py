@@ -39,9 +39,16 @@ class PolymarketClient:
         self._clob_client = None  # Typed as ClobClient | None implicitly
 
     async def _get_client(self) -> httpx.AsyncClient:
-        """Get or create the HTTP client."""
+        """Get or create the HTTP client, routing through SOCKS5 proxy if configured."""
         if self._client is None or self._client.is_closed:
-            self._client = httpx.AsyncClient(timeout=self.timeout)
+            proxy_url = settings.SOCKS5_PROXY
+            if proxy_url:
+                self._client = httpx.AsyncClient(
+                    timeout=self.timeout,
+                    proxy=proxy_url,
+                )
+            else:
+                self._client = httpx.AsyncClient(timeout=self.timeout)
         return self._client
 
     def _get_clob_client(self):
