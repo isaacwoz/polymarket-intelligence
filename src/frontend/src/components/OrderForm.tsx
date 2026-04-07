@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ShoppingCart, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { Market } from '../stores/marketStore'
 
@@ -17,13 +17,13 @@ export function OrderForm({ market }: OrderFormProps) {
     const [message, setMessage] = useState('')
 
     // Parse clob_token_ids: JSON array string like '["0xYES","0xNO"]'
-    const tokenIds: string[] = (() => {
+    const tokenIds: string[] = useMemo(() => {
         try {
             return market.clob_token_ids ? JSON.parse(market.clob_token_ids) : []
         } catch {
             return []
         }
-    })()
+    }, [market.clob_token_ids])
 
     const selectedTokenId = outcome === 'YES' ? tokenIds[0] : tokenIds[1]
     const hasTokenIds = tokenIds.length >= 2
@@ -103,7 +103,8 @@ export function OrderForm({ market }: OrderFormProps) {
                         <button
                             key={o}
                             type="button"
-                            onClick={() => setOutcome(o)}
+                            onClick={() => { setOutcome(o); setStatus('idle'); setMessage('') }}
+                            aria-label={`Select ${o} outcome`}
                             className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors border ${
                                 outcome === o
                                     ? o === 'YES'
