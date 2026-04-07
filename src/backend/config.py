@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     POLYMARKET_SECRET: str = ""
     POLYMARKET_PASSPHRASE: str = ""
 
+    # Polymarket order signing
+    PRIVATE_KEY: str = ""
+    FUNDER_ADDRESS: str = ""
+
+    # Optional SOCKS5 proxy (e.g. socks5://127.0.0.1:9090)
+    SOCKS5_PROXY: str = ""
+
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
