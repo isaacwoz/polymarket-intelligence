@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TrendingUp, Newspaper, BarChart3, Wallet, Trophy, Activity, User, MessageSquare } from 'lucide-react'
+import { TrendingUp, Newspaper, BarChart3, Wallet, Trophy, Activity, User, MessageSquare, ShoppingCart } from 'lucide-react'
 import { MarketList } from './components/MarketList'
 import PriceChart from './components/PriceChart'
 import { NewsFeed } from './components/NewsFeed'
@@ -10,11 +10,12 @@ import { TimeframeSelector } from './components/TimeframeSelector'
 import { SearchBar } from './components/SearchBar'
 import DebateFloor from './components/DebateFloor'
 import UserDashboard from './components/UserDashboard'
+import { OrderForm } from './components/OrderForm'
 import { useMarketStore } from './stores/marketStore'
 
 function App() {
     const { selectedMarket } = useMarketStore()
-    const [activeTab, setActiveTab] = useState<'news' | 'whales' | 'holders' | 'stats' | 'debate'>('news')
+    const [activeTab, setActiveTab] = useState<'news' | 'whales' | 'holders' | 'stats' | 'debate' | 'trade'>('news')
     const [activeView, setActiveView] = useState<'markets' | 'user'>('markets')
 
     return (
@@ -180,6 +181,20 @@ function App() {
                                             <div className="absolute -bottom-[9px] left-0 right-0 h-0.5 bg-blue-400 rounded-full" />
                                         )}
                                     </button>
+
+                                    <div className="w-px h-4 bg-white/10 shrink-0" />
+
+                                    <button
+                                        onClick={() => setActiveTab('trade')}
+                                        className={`flex items-center gap-2 px-2 py-1 relative transition-colors whitespace-nowrap ${activeTab === 'trade' ? 'text-white' : 'text-surface-400 hover:text-surface-200'
+                                            }`}
+                                    >
+                                        <ShoppingCart className={`w-5 h-5 ${activeTab === 'trade' ? 'text-primary-400' : 'opacity-70'}`} />
+                                        <span className="font-semibold">Trade</span>
+                                        {activeTab === 'trade' && (
+                                            <div className="absolute -bottom-[9px] left-0 right-0 h-0.5 bg-primary-400 rounded-full" />
+                                        )}
+                                    </button>
                                 </div>
 
                                 {activeTab === 'news' && <NewsFeed />}
@@ -187,6 +202,12 @@ function App() {
                                 {activeTab === 'holders' && <TopHolders />}
                                 {activeTab === 'stats' && <PriceMovement />}
                                 {activeTab === 'debate' && <DebateFloor marketId={selectedMarket?.id || null} />}
+                                {activeTab === 'trade' && selectedMarket && (
+                                    <OrderForm market={selectedMarket} />
+                                )}
+                                {activeTab === 'trade' && !selectedMarket && (
+                                    <p className="text-surface-400 text-sm py-4">Select a market to place an order.</p>
+                                )}
                             </section>
                         </div>
                     </div>
