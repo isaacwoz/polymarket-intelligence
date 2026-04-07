@@ -4,6 +4,7 @@ Polymarket API client.
 Fetches market data from the Polymarket CLOB API using the official SDK.
 """
 
+import asyncio
 import logging
 import json
 from datetime import datetime
@@ -153,8 +154,6 @@ class PolymarketClient:
                 size=amount_usdc,
                 side=side,
             )
-
-        import asyncio
 
         order_type = OrderType.GTC if price is not None else OrderType.FOK
         signed_order = await asyncio.to_thread(clob.create_order, order_args)
