@@ -76,7 +76,7 @@ export function OrderForm({ market }: OrderFormProps) {
                 setAmount('')
                 setLimitPrice('')
             }
-        } catch (err) {
+        } catch {
             setStatus('error')
             setMessage('Network error — could not reach the server.')
         }
