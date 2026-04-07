@@ -55,6 +55,8 @@ export function OrderForm({ market }: OrderFormProps) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     token_id: selectedTokenId,
+                    // YES/NO toggle selects which outcome token to buy; direction is always BUY.
+                    // SELL support can be added by adding a separate BUY/SELL toggle.
                     side: 'BUY',
                     amount_usdc: amountNum,
                     ...(priceNum !== undefined ? { price: priceNum } : {}),

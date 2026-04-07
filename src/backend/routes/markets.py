@@ -51,7 +51,7 @@ class OrderRequest(BaseModel):
     token_id: str
     side: Literal["BUY", "SELL"]
     amount_usdc: float = Field(..., gt=0, description="USDC amount, must be positive")
-    price: float | None = Field(None, ge=0, le=1, description="Limit price 0–1; omit for market order")
+    price: float | None = Field(None, gt=0, lt=1, description="Limit price (0–1 exclusive); omit for market order")
 
 
 def _parse_float(value: object) -> float:

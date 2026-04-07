@@ -96,3 +96,21 @@ def test_place_order_unexpected_error():
         )
     assert resp.status_code == 500
     assert resp.json()["detail"] == "Order placement failed"
+
+
+def test_place_order_zero_amount():
+    """POST order with amount_usdc=0 returns 422."""
+    resp = client.post(
+        "/api/markets/0xMARKET/order",
+        json={"token_id": "0xTOKEN", "side": "BUY", "amount_usdc": 0.0},
+    )
+    assert resp.status_code == 422
+
+
+def test_place_order_zero_price():
+    """POST order with price=0.0 returns 422 (would cause ZeroDivisionError)."""
+    resp = client.post(
+        "/api/markets/0xMARKET/order",
+        json={"token_id": "0xTOKEN", "side": "BUY", "amount_usdc": 50.0, "price": 0.0},
+    )
+    assert resp.status_code == 422
