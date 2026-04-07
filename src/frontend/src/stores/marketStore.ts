@@ -12,6 +12,7 @@ export interface Market {
     is_active: boolean
     end_date?: string | null
     image_url?: string | null
+    clob_token_ids?: string | null
     last_updated?: string | null
 }
 
