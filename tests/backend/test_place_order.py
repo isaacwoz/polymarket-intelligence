@@ -1,20 +1,21 @@
 """Tests for PolymarketClient.place_order()."""
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 from src.backend.polymarket.client import PolymarketClient
 
 
-def _make_mock_clob(post_response: dict):
-    """Return a mock ClobClient whose create_and_post_order returns post_response."""
+def _make_mock_clob(post_response: dict) -> MagicMock:
+    """Return a mock ClobClient where post_order returns post_response."""
     mock_clob = MagicMock()
-    mock_clob.create_and_post_order.return_value = post_response
+    mock_clob.create_order.return_value = MagicMock(name="signed_order")
+    mock_clob.post_order.return_value = post_response
     return mock_clob
 
 
 @pytest.mark.asyncio
 async def test_place_order_limit_buy():
-    """Limit BUY order calls create_and_post_order with GTC and correct args."""
+    """Limit BUY order signs with correct args and posts GTC."""
     from py_clob_client.clob_types import OrderType
 
     client = PolymarketClient()
@@ -29,13 +30,17 @@ async def test_place_order_limit_buy():
         )
 
     assert result == {"status": "matched", "orderID": "abc123"}
-    call_args = mock_clob.create_and_post_order.call_args
-    order_args = call_args[0][0]
-    assert order_args.token_id == "0xTOKEN"
-    assert order_args.price == 0.70
-    # size = amount / price = ~142.857 shares
-    assert abs(order_args.size - (100.0 / 0.70)) < 0.01
-    assert call_args[1].get("orderType") == OrderType.GTC
+
+    # Verify create_order received correct OrderArgs
+    create_call = mock_clob.create_order.call_args[0][0]
+    assert create_call.token_id == "0xTOKEN"
+    assert create_call.price == 0.70
+    assert abs(create_call.size - (100.0 / 0.70)) < 0.01
+    assert create_call.side == "BUY"
+
+    # Verify post_order was called with GTC
+    post_call = mock_clob.post_order.call_args
+    assert post_call[1].get("orderType") == OrderType.GTC
 
 
 @pytest.mark.asyncio
@@ -55,11 +60,14 @@ async def test_place_order_market_buy_fok():
         )
 
     assert result == {"status": "filled"}
-    call_args = mock_clob.create_and_post_order.call_args
-    order_args = call_args[0][0]
-    assert order_args.price == 1.0
-    assert order_args.size == 50.0
-    assert call_args[1].get("orderType") == OrderType.FOK
+
+    create_call = mock_clob.create_order.call_args[0][0]
+    assert create_call.price == 1.0
+    assert create_call.size == 50.0
+    assert create_call.side == "BUY"
+
+    post_call = mock_clob.post_order.call_args
+    assert post_call[1].get("orderType") == OrderType.FOK
 
 
 @pytest.mark.asyncio
@@ -78,11 +86,13 @@ async def test_place_order_market_sell_fok():
             price=None,
         )
 
-    call_args = mock_clob.create_and_post_order.call_args
-    order_args = call_args[0][0]
-    assert order_args.price == 0.0
-    assert order_args.size == 50.0
-    assert call_args[1].get("orderType") == OrderType.FOK
+    create_call = mock_clob.create_order.call_args[0][0]
+    assert create_call.price == 0.0
+    assert create_call.size == 50.0
+    assert create_call.side == "SELL"
+
+    post_call = mock_clob.post_order.call_args
+    assert post_call[1].get("orderType") == OrderType.FOK
 
 
 @pytest.mark.asyncio

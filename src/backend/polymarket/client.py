@@ -134,7 +134,6 @@ class PolymarketClient:
                 size=size,
                 side=side,
             )
-            return clob.create_and_post_order(order_args, orderType=OrderType.GTC)
         else:
             # Market FOK: use worst-case price so order fills at any price
             market_price = 1.0 if side == "BUY" else 0.0
@@ -144,7 +143,10 @@ class PolymarketClient:
                 size=amount_usdc,
                 side=side,
             )
-            return clob.create_and_post_order(order_args, orderType=OrderType.FOK)
+
+        order_type = OrderType.GTC if price is not None else OrderType.FOK
+        signed_order = clob.create_order(order_args)
+        return clob.post_order(signed_order, orderType=order_type)
 
     async def close(self) -> None:
         """Close the HTTP client."""
