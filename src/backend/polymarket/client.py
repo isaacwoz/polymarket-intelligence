@@ -68,6 +68,84 @@ class PolymarketClient:
                     return None
         return self._clob_client
 
+    def _get_signing_clob_client(self):
+        """Get a ClobClient configured with wallet private key for order signing."""
+        if not settings.PRIVATE_KEY:
+            return None
+        try:
+            from py_clob_client.client import ClobClient
+            from py_clob_client.constants import POLYGON
+            from py_clob_client.clob_types import ApiCreds
+
+            creds = None
+            if settings.POLYMARKET_API_KEY and settings.POLYMARKET_SECRET and settings.POLYMARKET_PASSPHRASE:
+                creds = ApiCreds(
+                    api_key=settings.POLYMARKET_API_KEY,
+                    api_secret=settings.POLYMARKET_SECRET,
+                    api_passphrase=settings.POLYMARKET_PASSPHRASE,
+                )
+
+            return ClobClient(
+                host="https://clob.polymarket.com",
+                key=settings.PRIVATE_KEY,
+                chain_id=POLYGON,
+                creds=creds,
+                signature_type=2,
+                funder=settings.FUNDER_ADDRESS or None,
+            )
+        except Exception as e:
+            logger.error(f"Failed to initialize signing ClobClient: {e}")
+            return None
+
+    async def place_order(
+        self,
+        token_id: str,
+        side: str,
+        amount_usdc: float,
+        price: float | None = None,
+    ) -> dict:
+        """
+        Place a BUY or SELL order on Polymarket CLOB.
+
+        Args:
+            token_id: The CLOB token ID for the outcome (YES or NO token).
+            side: "BUY" or "SELL".
+            amount_usdc: Amount in USDC to spend (limit) or max to spend (market).
+            price: Limit price (0–1). If None, submits a market FOK order.
+
+        Returns:
+            Order response dict from the CLOB API.
+
+        Raises:
+            ValueError: If PRIVATE_KEY is not configured.
+        """
+        from py_clob_client.clob_types import OrderArgs, OrderType
+
+        clob = self._get_signing_clob_client()
+        if clob is None:
+            raise ValueError("PRIVATE_KEY is not configured — cannot sign orders")
+
+        if price is not None:
+            # Limit order GTC: size is number of outcome shares
+            size = round(amount_usdc / price, 6)
+            order_args = OrderArgs(
+                token_id=token_id,
+                price=price,
+                size=size,
+                side=side,
+            )
+            return clob.create_and_post_order(order_args, orderType=OrderType.GTC)
+        else:
+            # Market FOK: use worst-case price so order fills at any price
+            market_price = 1.0 if side == "BUY" else 0.0
+            order_args = OrderArgs(
+                token_id=token_id,
+                price=market_price,
+                size=amount_usdc,
+                side=side,
+            )
+            return clob.create_and_post_order(order_args, orderType=OrderType.FOK)
+
     async def close(self) -> None:
         """Close the HTTP client."""
         if self._client and not self._client.is_closed:
