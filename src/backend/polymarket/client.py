@@ -33,6 +33,7 @@ class PolymarketClient:
         self.timeout = timeout
         self._client: httpx.AsyncClient | None = None
         self._clob_client = None  # Typed as ClobClient | None implicitly
+        self._signing_clob_client = None
 
     async def _get_client(self) -> httpx.AsyncClient:
         """Get or create the HTTP client, routing through SOCKS5 proxy if configured."""
@@ -70,6 +71,8 @@ class PolymarketClient:
 
     def _get_signing_clob_client(self):
         """Get a ClobClient configured with wallet private key for order signing."""
+        if self._signing_clob_client is not None:
+            return self._signing_clob_client
         if not settings.PRIVATE_KEY:
             return None
         try:
@@ -85,7 +88,7 @@ class PolymarketClient:
                     api_passphrase=settings.POLYMARKET_PASSPHRASE,
                 )
 
-            return ClobClient(
+            self._signing_clob_client = ClobClient(
                 host="https://clob.polymarket.com",
                 key=settings.PRIVATE_KEY,
                 chain_id=POLYGON,
@@ -93,6 +96,7 @@ class PolymarketClient:
                 signature_type=2,
                 funder=settings.FUNDER_ADDRESS or None,
             )
+            return self._signing_clob_client
         except Exception as e:
             logger.error(f"Failed to initialize signing ClobClient: {e}")
             return None
@@ -110,7 +114,8 @@ class PolymarketClient:
         Args:
             token_id: The CLOB token ID for the outcome (YES or NO token).
             side: "BUY" or "SELL".
-            amount_usdc: Amount in USDC to spend (limit) or max to spend (market).
+            amount_usdc: For limit/market BUY: USDC amount to spend.
+                     For market SELL: number of shares to sell (CLOB size is in shares).
             price: Limit price (0–1). If None, submits a market FOK order.
 
         Returns:
@@ -125,6 +130,10 @@ class PolymarketClient:
         if clob is None:
             raise ValueError("PRIVATE_KEY is not configured — cannot sign orders")
 
+        side = side.upper()
+        if side not in ("BUY", "SELL"):
+            raise ValueError(f"side must be 'BUY' or 'SELL', got {side!r}")
+
         if price is not None:
             # Limit order GTC: size is number of outcome shares
             size = round(amount_usdc / price, 6)
@@ -135,7 +144,8 @@ class PolymarketClient:
                 side=side,
             )
         else:
-            # Market FOK: use worst-case price so order fills at any price
+            # Market FOK: price=1.0 for BUY (accept any ask), price=0.0 for SELL (accept any bid).
+            # For SELL, amount_usdc is treated as number of shares to sell.
             market_price = 1.0 if side == "BUY" else 0.0
             order_args = OrderArgs(
                 token_id=token_id,
@@ -144,9 +154,11 @@ class PolymarketClient:
                 side=side,
             )
 
+        import asyncio
+
         order_type = OrderType.GTC if price is not None else OrderType.FOK
-        signed_order = clob.create_order(order_args)
-        return clob.post_order(signed_order, orderType=order_type)
+        signed_order = await asyncio.to_thread(clob.create_order, order_args)
+        return await asyncio.to_thread(clob.post_order, signed_order, orderType=order_type)
 
     async def close(self) -> None:
         """Close the HTTP client."""

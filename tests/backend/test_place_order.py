@@ -86,6 +86,8 @@ async def test_place_order_market_sell_fok():
             price=None,
         )
 
+    assert result == {"status": "filled"}
+
     create_call = mock_clob.create_order.call_args[0][0]
     assert create_call.price == 0.0
     assert create_call.size == 50.0
